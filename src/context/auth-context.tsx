@@ -1,8 +1,21 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+
+import { AppText } from '@/components/ui/app-text';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import {
+  SETTING_SIGNED_IN_EMAIL,
+  SETTING_SIGNED_IN_NAME,
+  getSetting,
+  setSetting,
+} from '@/data/database';
+import { useTheme } from '@/hooks/use-theme';
+import { nameFromEmail } from '@/lib/name';
 
 export type AuthUser = {
-  name: string;
   email: string;
+  name: string;
 };
 
 type AuthContextValue = {
@@ -12,47 +25,97 @@ type AuthContextValue = {
   signOut: () => void;
 };
 
-const DEMO_EMAIL = 'laraib@docusafe.app';
-const DEMO_NAME = 'Laraib Gulzar';
-
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function displayNameFromEmail(email: string): string {
-  const localPart = email.split('@')[0] ?? '';
-  const words = localPart.replace(/[._-]+/g, ' ').trim().split(/\s+/).filter(Boolean);
-
-  if (words.length === 0) return 'Document owner';
-
-  return words
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join(' ');
-}
-
+/**
+ * Local account session. There is no server: signing in stores the e-mail and
+ * name in the app's settings table (documentation section 9.2) and the next
+ * launch restores them, so the user goes straight to the dashboard. Signing
+ * out only clears the session — stored documents stay in the vault.
+ */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    try {
+      const email = getSetting(SETTING_SIGNED_IN_EMAIL);
+      if (!email) return null;
+      return { email, name: getSetting(SETTING_SIGNED_IN_NAME) || nameFromEmail(email) };
+    } catch {
+      // No session can be trusted if the settings table is unreadable.
+      return null;
+    }
+  });
+  // Set when a session write fails; the stored session stays untouched (9.7).
+  const [storageError, setStorageError] = useState<string | null>(null);
 
-  const value = useMemo<AuthContextValue>(
-    () => ({
+  const value = useMemo<AuthContextValue>(() => {
+    const writeSession = (next: AuthUser | null): boolean => {
+      try {
+        setSetting(SETTING_SIGNED_IN_EMAIL, next?.email ?? null);
+        setSetting(SETTING_SIGNED_IN_NAME, next?.name ?? null);
+        return true;
+      } catch {
+        // A settings write failure must never wipe an existing session.
+        setStorageError('Your session could not be saved to this device.');
+        return false;
+      }
+    };
+
+    return {
       user,
-      signIn: (email: string) => {
-        const normalized = email.trim().toLowerCase();
-        setUser({
-          name: normalized === DEMO_EMAIL ? DEMO_NAME : displayNameFromEmail(normalized),
-          email: normalized === DEMO_EMAIL ? DEMO_EMAIL : normalized,
-        });
+
+      signIn: (email) => {
+        const next = { email, name: nameFromEmail(email) };
+        if (!writeSession(next)) return;
+        setUser(next);
       },
-      signUp: (name: string, email: string) => {
-        setUser({
-          name: name.trim() || displayNameFromEmail(email),
-          email: email.trim().toLowerCase(),
-        });
+
+      signUp: (name, email) => {
+        const next = { email, name: name || nameFromEmail(email) };
+        if (!writeSession(next)) return;
+        setUser(next);
       },
-      signOut: () => setUser(null),
-    }),
-    [user],
-  );
+
+      signOut: () => {
+        if (!writeSession(null)) return;
+        setUser(null);
+      },
+    };
+  }, [user]);
+
+  if (storageError) {
+    return <StorageFallback message={storageError} onRetry={() => setStorageError(null)} />;
+  }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+/**
+ * Shown when the session cannot be written to settings: the previous session
+ * stays untouched and the user can retry (documentation section 9.7).
+ */
+function StorageFallback({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const theme = useTheme();
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 14,
+        padding: 28,
+        backgroundColor: theme.background,
+      }}>
+      <Icon name="alert-circle-outline" size={44} color={theme.amber} />
+      <AppText variant="displaySmall" style={{ textAlign: 'center' }}>
+        Your account could not be saved
+      </AppText>
+      <AppText variant="body" tone="textSecondary" style={{ textAlign: 'center' }}>
+        {message} The previous session is unchanged. Try again in a moment.
+      </AppText>
+      <Button label="Try again" icon="refresh" onPress={onRetry} />
+    </View>
+  );
 }
 
 export function useAuth(): AuthContextValue {
@@ -60,9 +123,3 @@ export function useAuth(): AuthContextValue {
   if (!value) throw new Error('useAuth must be used inside AuthProvider');
   return value;
 }
-
-export const DEMO_ACCOUNT = {
-  email: DEMO_EMAIL,
-  password: 'docusafe',
-  name: DEMO_NAME,
-};

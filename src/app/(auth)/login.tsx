@@ -3,7 +3,6 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   Keyboard,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -17,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { TextField } from '@/components/ui/text-field';
 import { Radius } from '@/constants/theme';
-import { DEMO_ACCOUNT, useAuth } from '@/context/auth-context';
+import { useAuth } from '@/context/auth-context';
 import { useTheme } from '@/hooks/use-theme';
 import { successHaptic } from '@/lib/haptics';
 
@@ -43,16 +42,12 @@ export default function LoginScreen() {
       nextErrors.email = 'Enter the email address linked to your vault.';
     }
     if (password.length < 6) {
-      nextErrors.password = 'Use at least 6 characters for the demo password.';
+      nextErrors.password = 'Use at least 6 characters.';
     }
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
     finish(email.trim());
-  };
-
-  const openDemo = () => {
-    finish(DEMO_ACCOUNT.email);
   };
 
   return (
@@ -161,7 +156,7 @@ export default function LoginScreen() {
                 returnKeyType="go"
                 onSubmitEditing={submit}
                 error={errors.password}
-                helper="Any 6+ character password works in this demo."
+                helper="Any 6+ character password works — your account stays on this device."
               />
 
               <Button label="Sign in" icon="arrow-forward" onPress={submit} />
@@ -181,27 +176,6 @@ export default function LoginScreen() {
                 iconPosition="left"
                 onPress={() => router.push('/(auth)/signup')}
               />
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Continue with demo account"
-                onPress={openDemo}
-                style={({ pressed }) => [
-                  styles.demo,
-                  { backgroundColor: theme.neutralSoft },
-                  pressed && styles.pressed,
-                ]}>
-                <View style={[styles.demoIcon, { backgroundColor: theme.surface }]}>
-                  <Icon name="sparkles-outline" size={17} color={theme.accent} />
-                </View>
-                <View style={styles.demoCopy}>
-                  <AppText variant="captionStrong">Continue with demo account</AppText>
-                  <AppText variant="bodySmall" tone="textSecondary">
-                    Pre-loaded with a few sample documents.
-                  </AppText>
-                </View>
-                <Icon name="arrow-forward" size={16} color={theme.textSecondary} />
-              </Pressable>
             </View>
 
             <View style={styles.privacyNote}>
@@ -307,24 +281,6 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 1,
   },
-  demo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-    borderRadius: Radius.md,
-    padding: 13,
-  },
-  demoIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  demoCopy: {
-    flex: 1,
-    gap: 1,
-  },
   privacyNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -333,8 +289,5 @@ const styles = StyleSheet.create({
   },
   privacyCopy: {
     flex: 1,
-  },
-  pressed: {
-    opacity: 0.7,
   },
 });
