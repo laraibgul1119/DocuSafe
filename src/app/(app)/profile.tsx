@@ -2,6 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { BrandLockup } from '@/components/brand/logo';
 import { DecorativeSeal } from '@/components/brand/seals';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
@@ -37,6 +38,8 @@ export default function ProfileScreen() {
 
   return (
     <Screen scroll contentContainerStyle={styles.content}>
+      <BrandLockup compact />
+
       <View style={styles.header}>
         <View style={styles.headerCopy}>
           <AppText variant="label" tone="textMuted">
@@ -171,8 +174,8 @@ export default function ProfileScreen() {
         <View style={styles.localNoteCopy}>
           <AppText variant="subheading">Private by design</AppText>
           <AppText variant="bodySmall" tone="textSecondary">
-            This demo keeps its records in memory for the session. In the final build, records and
-            images live in local storage on the phone.
+            Your records and document photos are stored on this phone only. Nothing is ever
+            uploaded to a server.
           </AppText>
         </View>
       </View>

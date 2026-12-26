@@ -33,7 +33,7 @@ export default function ReminderConfirmationScreen() {
   if (!document) {
     return (
       <Screen scroll edges={['top']}>
-        <ScreenHeader title="Reminders" eyebrow="Not found" onBack={close} onClose />
+        <ScreenHeader title="Reminders" eyebrow="Not found" brand onBack={close} onClose />
         <EmptyState
           icon="notifications-outline"
           title="The record could not be found"
@@ -70,6 +70,7 @@ export default function ReminderConfirmationScreen() {
       <ScreenHeader
         title="Saved"
         eyebrow={mode === 'edit' ? 'Record updated' : 'New record'}
+        brand
         onBack={close}
         onClose
       />

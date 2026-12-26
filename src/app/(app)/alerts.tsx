@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BrandLockup } from '@/components/brand/logo';
 import { DecorativeSeal } from '@/components/brand/seals';
 import { AppText } from '@/components/ui/app-text';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -139,6 +140,8 @@ export default function AlertsScreen() {
 
   return (
     <Screen scroll contentContainerStyle={styles.content}>
+      <BrandLockup compact />
+
       <View style={styles.header}>
         <View style={styles.headerCopy}>
           <AppText variant="label" tone="textMuted">
