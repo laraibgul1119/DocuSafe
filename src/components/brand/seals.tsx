@@ -99,11 +99,16 @@ export function SealBadge({
         {
           width: size,
           height: size,
-          transform: [{ rotate: '-7deg' }],
         },
         style,
       ]}>
-      <SealRings size={size} color={foreground} opacity={0.55} />
+      {/* Rings are absolutely filled so the centre circle overlays them instead of
+          stacking below them (React Native defaults to a column layout).
+          No rotation is applied: the stamp sits upright so the ticks and the
+          checkmark render perfectly straight. */}
+      <View style={styles.ringsLayer}>
+        <SealRings size={size} color={foreground} opacity={0.55} />
+      </View>
       <View
         style={[
           styles.badgeCenter,
@@ -126,6 +131,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badge: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ringsLayer: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
