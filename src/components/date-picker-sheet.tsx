@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
   type StyleProp,
@@ -12,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/app-text';
 import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
-import { Radius } from '@/constants/theme';
+import { Fonts, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   WEEKDAYS_SHORT,
@@ -96,100 +97,101 @@ export function DatePickerSheet({
 
           <View style={styles.navRow}>
             <View style={styles.navGroup}>
-              <IconButton icon="chevron-back" accessibilityLabel="Previous year" onPress={() => shiftYear(-1)} size={36} />
+              <IconButton icon="play-skip-back" accessibilityLabel="Previous year" onPress={() => shiftYear(-1)} size={36} />
               <IconButton icon="chevron-back" accessibilityLabel="Previous month" onPress={() => shiftMonth(-1)} size={36} />
             </View>
-            <AppText variant="captionStrong" tone="textSecondary">
-              {viewYear}
-            </AppText>
             <View style={styles.navGroup}>
               <IconButton icon="chevron-forward" accessibilityLabel="Next month" onPress={() => shiftMonth(1)} size={36} />
-              <IconButton icon="chevron-forward" accessibilityLabel="Next year" onPress={() => shiftYear(1)} size={36} />
+              <IconButton icon="play-skip-forward" accessibilityLabel="Next year" onPress={() => shiftYear(1)} size={36} />
             </View>
           </View>
 
-          <View style={styles.weekRow}>
-            {WEEKDAYS_SHORT.map((day, index) => (
-              <View key={`${day}-${index}`} style={styles.cell}>
-                <AppText variant="captionStrong" tone="textMuted">
-                  {day}
-                </AppText>
-              </View>
-            ))}
-          </View>
+          <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetScrollContent}>
+            <View style={styles.weekRow}>
+              {WEEKDAYS_SHORT.map((day, index) => (
+                <View key={`${day}-${index}`} style={styles.cell}>
+                  <AppText variant="captionStrong" tone="textMuted">
+                    {day}
+                  </AppText>
+                </View>
+              ))}
+            </View>
 
-          <View style={styles.grid}>
-            {cells.map((cell, index) => {
-              if (!cell) {
-                return <View key={`blank-${index}`} style={styles.cell} />;
-              }
+            <View style={styles.grid}>
+              {cells.map((cell, index) => {
+                if (!cell) {
+                  return <View key={`blank-${index}`} style={styles.cell} />;
+                }
 
-              const isSelected = selected ? sameDay(cell, selected) : false;
-              const isToday = sameDay(cell, today);
+                const isSelected = selected ? sameDay(cell, selected) : false;
+                const isToday = sameDay(cell, today);
 
-              return (
-                <Pressable
-                  key={toISODate(cell)}
-                  accessibilityRole="button"
-                  accessibilityLabel={formatDate(toISODate(cell), 'long')}
-                  onPress={() => {
-                    onSelect(toISODate(cell));
-                    onClose();
-                  }}
-                  style={styles.cell}>
-                  <View
-                    style={[
-                      styles.day,
-                      isToday && !isSelected && { borderColor: theme.borderStrong, borderWidth: 1 },
-                      isSelected && { backgroundColor: theme.hero },
-                    ]}>
-                    <AppText
-                      variant="bodyMedium"
-                      color={isSelected ? theme.onHero : theme.text}
-                      style={isSelected && styles.selectedText}>
-                      {cell.getDate()}
-                    </AppText>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
+                return (
+                  <Pressable
+                    key={toISODate(cell)}
+                    accessibilityRole="button"
+                    accessibilityLabel={formatDate(toISODate(cell), 'long')}
+                    onPress={() => {
+                      onSelect(toISODate(cell));
+                      onClose();
+                    }}
+                    style={styles.cell}>
+                    <View
+                      style={[
+                        styles.day,
+                        isToday && !isSelected && { borderColor: theme.borderStrong, borderWidth: 1 },
+                        isSelected && { backgroundColor: theme.hero },
+                      ]}>
+                      <AppText
+                        variant="bodyMedium"
+                        color={isSelected ? theme.onHero : theme.text}
+                        style={isSelected && styles.selectedText}>
+                        {cell.getDate()}
+                      </AppText>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
 
-          <View style={styles.footer}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                onSelect(toISODate(startOfToday()));
-                onClose();
-              }}
-              style={({ pressed }) => [
-                styles.quickAction,
-                { backgroundColor: theme.neutralSoft },
-                pressed && styles.pressed,
-              ]}>
-              <Icon name="today-outline" size={16} color={theme.text} />
-              <AppText variant="captionStrong">Today</AppText>
-            </Pressable>
-
-            {allowClear ? (
+            <View style={styles.footer}>
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel="Jump to today"
                 onPress={() => {
-                  onSelect(undefined);
+                  onSelect(toISODate(startOfToday()));
                   onClose();
                 }}
                 style={({ pressed }) => [
                   styles.quickAction,
-                  { backgroundColor: theme.accentSoft },
+                  { backgroundColor: theme.neutralSoft },
                   pressed && styles.pressed,
                 ]}>
-                <Icon name="close-circle-outline" size={16} color={theme.accent} />
-                <AppText variant="captionStrong" color={theme.accent}>
-                  Clear date
-                </AppText>
+                <Icon name="today-outline" size={16} color={theme.text} />
+                <AppText variant="captionStrong">Today</AppText>
               </Pressable>
-            ) : null}
-          </View>
+
+              {allowClear ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear the selected date"
+                  onPress={() => {
+                    onSelect(undefined);
+                    onClose();
+                  }}
+                  style={({ pressed }) => [
+                    styles.quickAction,
+                    { backgroundColor: theme.accentSoft },
+                    pressed && styles.pressed,
+                  ]}>
+                  <Icon name="close-circle-outline" size={16} color={theme.accent} />
+                  <AppText variant="captionStrong" color={theme.accent}>
+                    Clear date
+                  </AppText>
+                </Pressable>
+              ) : null}
+            </View>
+          </ScrollView>
         </Pressable>
       </Pressable>
     </Modal>
@@ -251,6 +253,7 @@ export function DateField({
         <AppText
           variant="bodyMedium"
           color={value ? theme.text : theme.textMuted}
+          numberOfLines={1}
           style={styles.fieldText}>
           {value ? formatDate(value, 'long') : placeholder}
         </AppText>
@@ -293,6 +296,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
     paddingHorizontal: 20,
     paddingTop: 8,
+    maxHeight: '90%',
+  },
+  sheetScroll: {
+    flexShrink: 1,
+  },
+  sheetScrollContent: {
+    paddingBottom: 4,
   },
   handleRow: {
     alignItems: 'center',
@@ -343,11 +353,9 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 0,
-    borderColor: 'transparent',
   },
   selectedText: {
-    fontFamily: 'Manrope_700Bold',
+    fontFamily: Fonts.bodyBold,
   },
   footer: {
     flexDirection: 'row',

@@ -98,7 +98,11 @@ export function ExpiryHero({ document, onPress, onAdd }: ExpiryHeroProps) {
             </AppText>
             <View style={styles.expiryRow}>
               <Icon name="calendar-outline" size={14} color={theme.onHeroMuted} />
-              <AppText variant="bodySmall" color={theme.onHeroMuted}>
+              <AppText
+                variant="bodySmall"
+                color={theme.onHeroMuted}
+                numberOfLines={2}
+                style={styles.expiryText}>
                 Expires {formatDate(document.expiryDate, 'long')}
               </AppText>
             </View>
@@ -116,7 +120,7 @@ export function ExpiryHero({ document, onPress, onAdd }: ExpiryHeroProps) {
         <View style={[styles.footer, { borderTopColor: 'rgba(247,244,232,0.14)' }]}>
           <View style={styles.footerCopy}>
             <Icon name="alert-circle-outline" size={16} color={theme.onHeroMuted} />
-            <AppText variant="caption" color={theme.onHeroMuted} numberOfLines={1}>
+            <AppText variant="caption" color={theme.onHeroMuted} numberOfLines={1} style={styles.footerText}>
               {footerText}
             </AppText>
           </View>
@@ -180,6 +184,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  expiryText: {
+    flex: 1,
+  },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -192,6 +199,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
+    flex: 1,
+  },
+  footerText: {
     flex: 1,
   },
   arrowButton: {

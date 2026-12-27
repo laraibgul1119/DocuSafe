@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/icon';
 import { getCategory, type DocumentCategory } from '@/data/categories';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { withAlpha } from '@/lib/color';
 
 type DocumentThumbProps = {
@@ -16,11 +17,12 @@ type DocumentThumbProps = {
 
 export function DocumentThumb({ category, width = 54, height = 64 }: DocumentThumbProps) {
   const theme = useTheme();
+  const scheme = useColorScheme();
   const meta = getCategory(category);
 
   return (
     <LinearGradient
-      colors={[theme.surfaceElevated, withAlpha(meta.tint, theme.background === '#0B1411' ? 0.3 : 0.16)]}
+      colors={[theme.surfaceElevated, withAlpha(meta.tint, scheme === 'dark' ? 0.3 : 0.16)]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={[styles.thumb, { width, height, borderColor: theme.border }]}>

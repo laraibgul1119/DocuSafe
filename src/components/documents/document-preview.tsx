@@ -7,6 +7,7 @@ import { Radius } from '@/constants/theme';
 import { getCategory } from '@/data/categories';
 import type { DocumentRecord } from '@/data/documents';
 import { useTheme } from '@/hooks/use-theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { withAlpha } from '@/lib/color';
 import { formatDate } from '@/lib/dates';
 
@@ -17,8 +18,9 @@ type DocumentPreviewProps = {
 
 export function DocumentPreview({ document, holder }: DocumentPreviewProps) {
   const theme = useTheme();
+  const scheme = useColorScheme();
   const category = getCategory(document.category);
-  const isDark = theme.background === '#0B1411';
+  const isDark = scheme === 'dark';
 
   return (
     <LinearGradient
@@ -56,7 +58,7 @@ export function DocumentPreview({ document, holder }: DocumentPreviewProps) {
           <AppText variant="label" tone="textMuted">
             Reference
           </AppText>
-          <AppText variant="mono" tone="textSecondary">
+          <AppText variant="mono" tone="textSecondary" numberOfLines={1} style={styles.reference}>
             {document.reference ?? 'DS-000000'}
           </AppText>
         </View>
@@ -75,7 +77,7 @@ export function DocumentPreview({ document, holder }: DocumentPreviewProps) {
           <AppText variant="label" tone="textMuted">
             Valid until
           </AppText>
-          <AppText variant="captionStrong" color={category.tint}>
+          <AppText variant="captionStrong" color={category.tint} numberOfLines={1}>
             {formatDate(document.expiryDate, 'long')}
           </AppText>
         </View>
@@ -152,6 +154,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  reference: {
+    flexShrink: 1,
   },
   bottomRow: {
     flexDirection: 'row',

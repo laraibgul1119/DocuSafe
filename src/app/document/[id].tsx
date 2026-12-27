@@ -191,7 +191,13 @@ export default function DocumentDetailsScreen() {
         <View style={styles.section}>
           <SectionHeading
             title="Reminders"
-            caption={remindersActive ? 'Scheduled around this expiry date' : 'Paused for this record'}
+            caption={
+              remindersActive
+                ? 'Scheduled around this expiry date'
+                : notificationsEnabled
+                  ? 'Turned off for this record'
+                  : 'Paused until notifications are on'
+            }
           />
           <View
             style={[
@@ -204,7 +210,9 @@ export default function DocumentDetailsScreen() {
                 <AppText variant="bodySmall" tone="textSecondary">
                   {remindersActive
                     ? 'The app will notify you at the dates below.'
-                    : 'Turn notifications back on to receive these reminders.'}
+                    : notificationsEnabled
+                      ? 'Reminders are switched off for this record. Turn them on from Edit.'
+                      : 'Turn notifications back on to receive these reminders.'}
                 </AppText>
               </View>
               <View
@@ -228,7 +236,7 @@ export default function DocumentDetailsScreen() {
             <ReminderTimeline
               expiryDate={document.expiryDate}
               notificationsEnabled={remindersActive}
-              showOffState
+              showOffState={!notificationsEnabled}
             />
           </View>
         </View>
@@ -333,9 +341,11 @@ const styles = StyleSheet.create({
   },
   heroTop: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
+    rowGap: 8,
   },
   categoryChip: {
     flexDirection: 'row',
@@ -358,6 +368,7 @@ const styles = StyleSheet.create({
   },
   referenceRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 7,
     marginTop: 6,
@@ -392,10 +403,12 @@ const styles = StyleSheet.create({
   addPhoto: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
     borderRadius: Radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 8,
+    minHeight: 44,
   },
   infoCard: {
     borderRadius: Radius.lg,

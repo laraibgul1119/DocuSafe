@@ -45,7 +45,7 @@ export default function ProfileScreen() {
           <AppText variant="displaySmall">Profile</AppText>
         </View>
         <View style={[styles.headerIcon, { backgroundColor: theme.neutralSoft }]}>
-          <Icon name="person-outline" size={22} color={theme.hero} />
+          <Icon name="person-outline" size={22} color={theme.heroFg} />
         </View>
       </View>
 
@@ -63,10 +63,20 @@ export default function ProfileScreen() {
             </AppText>
           </View>
           <View style={styles.identity}>
-            <AppText variant="title" color={theme.onHero} numberOfLines={1}>
+            <AppText
+              variant="title"
+              color={theme.onHero}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.72}>
               {user?.name ?? 'Document owner'}
             </AppText>
-            <AppText variant="bodySmall" color={theme.onHeroMuted} numberOfLines={1}>
+            <AppText
+              variant="bodySmall"
+              color={theme.onHeroMuted}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}>
               {user?.email ?? 'On this device'}
             </AppText>
           </View>
@@ -156,7 +166,7 @@ export default function ProfileScreen() {
           { backgroundColor: theme.neutralSoft, borderColor: theme.border },
         ]}>
         <View style={[styles.localNoteIcon, { backgroundColor: theme.surface }]}>
-          <Icon name="cloud-offline-outline" size={19} color={theme.hero} />
+          <Icon name="cloud-offline-outline" size={19} color={theme.heroFg} />
         </View>
         <View style={styles.localNoteCopy}>
           <AppText variant="subheading">Private by design</AppText>
@@ -302,7 +312,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   localText: {
-    fontSize: 8,
+    fontSize: 10,
   },
   accountDivider: {
     height: 1,
@@ -321,7 +331,7 @@ const styles = StyleSheet.create({
     lineHeight: 29,
   },
   heroStatLabel: {
-    fontSize: 8,
+    fontSize: 10,
   },
   statDivider: {
     width: 1,
@@ -356,7 +366,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   settingValue: {
-    maxWidth: 100,
+    maxWidth: 120,
     textAlign: 'right',
   },
   localNote: {

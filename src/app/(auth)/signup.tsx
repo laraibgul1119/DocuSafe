@@ -155,12 +155,13 @@ export default function SignUpScreen() {
 
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Sign in"
             onPress={() => router.replace('/(auth)/login')}
             style={({ pressed }) => [styles.signInRow, pressed && styles.pressed]}>
             <AppText variant="bodySmall" tone="textSecondary">
               Already have an account?
             </AppText>
-            <AppText variant="captionStrong" color={theme.hero}>
+            <AppText variant="captionStrong" color={theme.heroFg}>
               Sign in
             </AppText>
           </Pressable>
@@ -224,7 +225,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingVertical: 4,
+    paddingVertical: 12,
   },
   pressed: {
     opacity: 0.6,

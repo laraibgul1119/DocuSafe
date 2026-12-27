@@ -28,13 +28,14 @@ export function SectionHeading({ title, caption, actionLabel, onAction }: Sectio
       {actionLabel && onAction ? (
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={actionLabel}
           onPress={onAction}
-          hitSlop={8}
+          hitSlop={12}
           style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-          <AppText variant="captionStrong" color={theme.hero}>
+          <AppText variant="captionStrong" color={theme.heroFg}>
             {actionLabel}
           </AppText>
-          <Icon name="chevron-forward" size={14} color={theme.hero} />
+          <Icon name="chevron-forward" size={14} color={theme.heroFg} />
         </Pressable>
       ) : null}
     </View>

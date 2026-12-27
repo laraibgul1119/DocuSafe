@@ -113,6 +113,7 @@ export default function DashboardScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="View reminders"
+              hitSlop={5}
               onPress={() => router.push('/(app)/alerts')}
               style={({ pressed }) => [
                 styles.bell,
@@ -128,6 +129,7 @@ export default function DashboardScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open profile"
+              hitSlop={5}
               onPress={() => router.push('/(app)/profile')}
               style={({ pressed }) => [
                 styles.avatar,
@@ -188,105 +190,101 @@ export default function DashboardScreen() {
           </View>
         ) : null}
 
-        <TextField
-          icon="search-outline"
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search by name or reference"
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-        />
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}>
-          {filters.map((item) => {
-            const active = filter === item.id;
-            return (
-              <Pressable
-                key={item.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() => {
-                  pressHaptic();
-                  setFilter(item.id);
-                }}
-                style={({ pressed }) => [
-                  styles.filter,
-                  {
-                    backgroundColor: active ? theme.hero : theme.surface,
-                    borderColor: active ? theme.hero : theme.border,
-                  },
-                  pressed && styles.pressed,
-                ]}>
-                <AppText
-                  variant="captionStrong"
-                  color={active ? theme.onHero : theme.textSecondary}>
-                  {item.label}
-                </AppText>
-                <View
-                  style={[
-                    styles.filterCount,
-                    {
-                      backgroundColor: active
-                        ? 'rgba(247,244,232,0.14)'
-                        : theme.neutralSoft,
-                    },
-                  ]}>
-                  <AppText
-                    variant="captionStrong"
-                    color={active ? theme.onHero : theme.textMuted}
-                    style={styles.filterCountText}>
-                    {item.count}
-                  </AppText>
-                </View>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        <SectionHeading
-          title="Your documents"
-          caption={`${filtered.length} shown · nearest expiry first`}
-        />
-
-        <View style={styles.list}>
-          {filtered.length > 0 ? (
-            filtered.map((document) => (
-              <DocumentCard
-                key={document.id}
-                document={document}
-                onPress={() =>
-                  router.push({
-                    pathname: '/document/[id]',
-                    params: { id: document.id },
-                  })
-                }
-              />
-            ))
-          ) : (
-            <EmptyState
-              icon={hasDocuments ? 'search-outline' : 'documents-outline'}
-              title={hasDocuments ? 'Nothing matches that filter' : 'No documents yet'}
-              description={
-                hasDocuments
-                  ? 'Try another search, or clear the filter to see every record.'
-                  : 'Add your first passport, licence or insurance paper to start tracking expiry dates.'
-              }
-              actionLabel={hasDocuments ? 'Clear filters' : 'Add a document'}
-              onAction={() => {
-                if (hasDocuments) {
-                  setSearch('');
-                  setFilter('all');
-                } else {
-                  router.push('/add-document');
-                }
-              }}
+        {hasDocuments ? (
+          <>
+            <TextField
+              icon="search-outline"
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search by name or reference"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
             />
-          )}
-        </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterRow}>
+              {filters.map((item) => {
+                const active = filter === item.id;
+                return (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => {
+                      pressHaptic();
+                      setFilter(item.id);
+                    }}
+                    style={({ pressed }) => [
+                      styles.filter,
+                      {
+                        backgroundColor: active ? theme.hero : theme.surface,
+                        borderColor: active ? theme.hero : theme.border,
+                      },
+                      pressed && styles.pressed,
+                    ]}>
+                    <AppText
+                      variant="captionStrong"
+                      color={active ? theme.onHero : theme.textSecondary}>
+                      {item.label}
+                    </AppText>
+                    <View
+                      style={[
+                        styles.filterCount,
+                        {
+                          backgroundColor: active
+                            ? 'rgba(247,244,232,0.14)'
+                            : theme.neutralSoft,
+                        },
+                      ]}>
+                      <AppText
+                        variant="captionStrong"
+                        color={active ? theme.onHero : theme.textMuted}
+                        style={styles.filterCountText}>
+                        {item.count}
+                      </AppText>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <SectionHeading
+              title="Your documents"
+              caption={`${filtered.length} shown · nearest expiry first`}
+            />
+
+            <View style={styles.list}>
+              {filtered.length > 0 ? (
+                filtered.map((document) => (
+                  <DocumentCard
+                    key={document.id}
+                    document={document}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/document/[id]',
+                        params: { id: document.id },
+                      })
+                    }
+                  />
+                ))
+              ) : (
+                <EmptyState
+                  icon="search-outline"
+                  title="Nothing matches that filter"
+                  description="Try another search, or clear the filter to see every record."
+                  actionLabel="Clear filters"
+                  onAction={() => {
+                    setSearch('');
+                    setFilter('all');
+                  }}
+                />
+              )}
+            </View>
+          </>
+        ) : null}
       </Screen>
 
       <Pressable
@@ -420,6 +418,7 @@ const styles = StyleSheet.create({
     paddingLeft: 14,
     paddingRight: 7,
     paddingVertical: 8,
+    minHeight: 44,
   },
   filterCount: {
     minWidth: 22,

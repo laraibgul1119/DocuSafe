@@ -82,7 +82,7 @@ export function Button({
         {icon && iconPosition === 'left' ? (
           <Icon name={icon} size={18} color={colors.color} />
         ) : null}
-        <AppText variant="button" color={colors.color}>
+        <AppText variant="button" color={colors.color} numberOfLines={1} style={styles.labelText}>
           {label}
         </AppText>
         {icon && iconPosition === 'right' ? (
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   compact: {
-    minHeight: 42,
+    minHeight: 44,
     paddingHorizontal: 16,
   },
   labelRow: {
@@ -111,5 +111,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 9,
+  },
+  labelText: {
+    flexShrink: 1,
   },
 });

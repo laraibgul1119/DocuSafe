@@ -102,8 +102,8 @@ const styles = StyleSheet.create({
   line: {
     width: 1,
     flex: 1,
-    marginTop: 4,
-    marginBottom: 0,
+    marginTop: 0,
+    marginBottom: -5,
   },
   content: {
     flex: 1,
@@ -112,9 +112,11 @@ const styles = StyleSheet.create({
   },
   titleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
+    rowGap: 4,
   },
   state: {
     flexDirection: 'row',

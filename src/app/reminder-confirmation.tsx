@@ -33,7 +33,7 @@ export default function ReminderConfirmationScreen() {
   if (!document) {
     return (
       <Screen scroll edges={['top']}>
-        <ScreenHeader title="Reminders" eyebrow="Saved" onBack={close} onClose />
+        <ScreenHeader title="Reminders" eyebrow="Not found" onBack={close} onClose />
         <EmptyState
           icon="notifications-outline"
           title="The record could not be found"
@@ -55,7 +55,7 @@ export default function ReminderConfirmationScreen() {
     ? 'Reminders are set.'
     : documentRemindersOn
       ? 'Document saved.'
-      : 'Document saved.';
+      : 'Reminders are off.';
 
   const subtitle = !documentRemindersOn
     ? `The record for ${document.name} is safe. Reminders are turned off for this document.`
@@ -78,7 +78,7 @@ export default function ReminderConfirmationScreen() {
         <SealBadge
           icon={remindersActive ? 'checkmark' : 'bookmark-outline'}
           size={126}
-          color={remindersActive ? theme.green : theme.hero}
+          color={remindersActive ? theme.green : theme.heroFg}
           backgroundColor={remindersActive ? theme.greenSoft : theme.neutralSoft}
         />
         <View style={styles.heroCopy}>
@@ -106,7 +106,7 @@ export default function ReminderConfirmationScreen() {
           style={[
             styles.permissionIcon,
             {
-              backgroundColor: notificationsEnabled ? theme.greenSoft : 'rgba(255,255,255,0.35)',
+              backgroundColor: notificationsEnabled ? theme.greenSoft : theme.surface,
             },
           ]}>
           <Icon
@@ -136,8 +136,12 @@ export default function ReminderConfirmationScreen() {
             if (value) successHaptic();
           }}
           trackColor={{ false: theme.surfaceAlt, true: theme.hero }}
-          thumbColor={theme.surface}
+          thumbColor={theme.accent}
           ios_backgroundColor={theme.surfaceAlt}
+          // react-native-web only: keeps the ON thumb from falling back to RNW's
+          // default teal (#009688); native ignores this prop entirely.
+          {...({ activeThumbColor: theme.accent } as object)}
+          style={styles.switch}
         />
       </View>
 
@@ -259,6 +263,10 @@ const styles = StyleSheet.create({
   permissionCopy: {
     flex: 1,
     gap: 2,
+  },
+  switch: {
+    height: 31,
+    width: 51,
   },
   offCard: {
     borderRadius: Radius.lg,

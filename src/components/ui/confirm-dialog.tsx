@@ -28,7 +28,13 @@ export function ConfirmDialog({
   const theme = useTheme();
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onCancel}
+      accessibilityViewIsModal>
       <Pressable style={[styles.overlay, { backgroundColor: theme.overlay }]} onPress={onCancel}>
         <Pressable
           style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}

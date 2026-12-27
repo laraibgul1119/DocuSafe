@@ -65,13 +65,16 @@ export function TextField({
           styles.field,
           {
             backgroundColor: theme.input,
-            borderColor: error ? theme.red : focused ? theme.hero : theme.border,
+            borderColor: error ? theme.red : focused ? theme.heroFg : theme.border,
           },
           multiline && styles.multilineField,
           focused && styles.focused,
         ]}>
-        {icon ? <Icon name={icon} size={18} color={focused ? theme.hero : theme.textMuted} /> : null}
+        {icon ? (
+          <Icon name={icon} size={18} color={focused ? theme.heroFg : theme.textMuted} />
+        ) : null}
         <TextInput
+          accessibilityLabel={label}
           {...rest}
           multiline={multiline}
           secureTextEntry={isPassword && !revealed}
@@ -137,7 +140,7 @@ const styles = StyleSheet.create({
     gap: 11,
   },
   focused: {
-    borderWidth: 1.5,
+    borderWidth: 2,
   },
   multilineField: {
     minHeight: 108,

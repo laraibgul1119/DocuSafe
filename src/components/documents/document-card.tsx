@@ -55,7 +55,7 @@ export function DocumentCard({ document, onPress }: DocumentCardProps) {
 
         <View style={styles.metaRow}>
           <View style={[styles.dot, { backgroundColor: accent }]} />
-          <AppText variant="captionStrong" color={accent}>
+          <AppText variant="captionStrong" color={accent} numberOfLines={1} style={styles.metaText}>
             {status.description}
           </AppText>
         </View>
@@ -94,6 +94,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginTop: 3,
+  },
+  metaText: {
+    flexShrink: 1,
   },
   dot: {
     width: 6,

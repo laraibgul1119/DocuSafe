@@ -63,12 +63,12 @@ export function AppTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) 
                 <Icon
                   name={focused ? meta.activeIcon : meta.icon}
                   size={21}
-                  color={focused ? theme.hero : theme.textMuted}
+                  color={focused ? theme.heroFg : theme.textMuted}
                 />
               </View>
               <AppText
                 variant="label"
-                color={focused ? theme.hero : theme.textMuted}
+                color={focused ? theme.heroFg : theme.textMuted}
                 style={styles.label}>
                 {meta.label}
               </AppText>

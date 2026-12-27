@@ -23,7 +23,7 @@ export function SwitchRow({
   icon,
   value,
   onValueChange,
-  iconTone = 'hero',
+  iconTone = 'heroFg',
   showDivider = false,
 }: SwitchRowProps) {
   const theme = useTheme();
@@ -51,8 +51,12 @@ export function SwitchRow({
           onValueChange(next);
         }}
         trackColor={{ false: theme.surfaceAlt, true: theme.hero }}
-        thumbColor={theme.surface}
+        thumbColor={theme.accent}
         ios_backgroundColor={theme.surfaceAlt}
+        // react-native-web only: keeps the ON thumb from falling back to RNW's
+        // default teal (#009688); native ignores this prop entirely.
+        {...({ activeThumbColor: theme.accent } as object)}
+        style={styles.switch}
       />
     </View>
   );
@@ -75,5 +79,9 @@ const styles = StyleSheet.create({
   copy: {
     flex: 1,
     gap: 2,
+  },
+  switch: {
+    height: 31,
+    width: 51,
   },
 });

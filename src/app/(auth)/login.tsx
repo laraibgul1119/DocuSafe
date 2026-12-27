@@ -184,6 +184,7 @@ export default function LoginScreen() {
 
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel="Continue with demo account"
                 onPress={openDemo}
                 style={({ pressed }) => [
                   styles.demo,
@@ -254,7 +255,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   privateText: {
-    fontSize: 8,
+    fontSize: 10,
   },
   heroCopy: {
     gap: 10,

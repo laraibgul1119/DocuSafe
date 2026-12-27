@@ -215,7 +215,7 @@ export default function AddDocumentScreen() {
                     />
                     <AppText
                       variant="caption"
-                      color={selected ? theme.accent : theme.textSecondary}
+                      color={selected ? theme.accentPressed : theme.textSecondary}
                       numberOfLines={1}
                       style={styles.categoryLabel}>
                       {item.shortLabel}
@@ -308,8 +308,9 @@ export default function AddDocumentScreen() {
                 </View>
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityLabel="Remove the attached photo"
                   onPress={() => setImageAttached(false)}
-                  hitSlop={8}>
+                  hitSlop={14}>
                   <AppText variant="captionStrong" color={theme.red}>
                     Remove
                   </AppText>

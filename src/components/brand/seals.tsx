@@ -106,7 +106,7 @@ export function SealBadge({
           stacking below them (React Native defaults to a column layout).
           No rotation is applied: the stamp sits upright so the ticks and the
           checkmark render perfectly straight. */}
-      <View style={styles.ringsLayer}>
+      <View style={styles.ringsLayer} pointerEvents="none">
         <SealRings size={size} color={foreground} opacity={0.55} />
       </View>
       <View

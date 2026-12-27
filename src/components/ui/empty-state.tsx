@@ -43,6 +43,7 @@ export function EmptyState({
       {actionLabel && onAction ? (
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={actionLabel}
           onPress={onAction}
           style={({ pressed }) => [
             styles.action,
@@ -85,10 +86,12 @@ const styles = StyleSheet.create({
   action: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
     borderRadius: Radius.pill,
     paddingHorizontal: 16,
     paddingVertical: 9,
+    minHeight: 44,
     marginTop: 2,
   },
   pressed: {

@@ -10,7 +10,7 @@ import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { SwitchRow } from '@/components/ui/switch-row';
-import { Radius } from '@/constants/theme';
+import { HeroStatusColors, Radius } from '@/constants/theme';
 import { getCategory } from '@/data/categories';
 import type { DocumentRecord } from '@/data/documents';
 import { useDocuments } from '@/context/documents-context';
@@ -150,7 +150,7 @@ export default function AlertsScreen() {
           </AppText>
         </View>
         <View style={[styles.headerIcon, { backgroundColor: theme.neutralSoft }]}>
-          <Icon name="notifications-outline" size={22} color={theme.hero} />
+          <Icon name="notifications-outline" size={22} color={theme.heroFg} />
         </View>
       </View>
 
@@ -168,7 +168,7 @@ export default function AlertsScreen() {
             <View
               style={[
                 styles.nextDot,
-                { backgroundColor: notificationsEnabled ? theme.onHero : '#F4C862' },
+                { backgroundColor: notificationsEnabled ? theme.onHero : HeroStatusColors.soon },
               ]}
             />
             <AppText variant="caption" color={theme.onHeroMuted}>
@@ -191,7 +191,9 @@ export default function AlertsScreen() {
               </View>
               <View style={[styles.nextBadge, { backgroundColor: 'rgba(247,244,232,0.14)' }]}>
                 <AppText variant="captionStrong" color={theme.onHero}>
-                  In {next.reminder.daysAway} day{next.reminder.daysAway === 1 ? '' : 's'}
+                  {next.reminder.daysAway === 0
+                    ? 'Today'
+                    : `In ${next.reminder.daysAway} day${next.reminder.daysAway === 1 ? '' : 's'}`}
                 </AppText>
               </View>
             </View>
@@ -236,7 +238,7 @@ export default function AlertsScreen() {
               { days: '7', label: 'final reminder' },
             ].map((item) => (
               <View key={item.days} style={styles.rhythmItem}>
-                <AppText variant="title" color={theme.hero} style={styles.rhythmDays}>
+                <AppText variant="title" color={theme.heroFg} style={styles.rhythmDays}>
                   {item.days}
                 </AppText>
                 <AppText variant="caption" tone="textMuted" style={styles.center}>
@@ -248,30 +250,31 @@ export default function AlertsScreen() {
         )}
       </View>
 
-      <SectionHeading
-        title="Upcoming"
-        caption={`${upcoming.length} reminder${upcoming.length === 1 ? '' : 's'} ahead`}
-      />
-
       {upcoming.length > 0 ? (
-        <View style={styles.groups}>
-          {groups.map((group) => (
-            <View key={group.label} style={styles.group}>
-              <AppText variant="label" tone="textMuted">
-                {group.label}
-              </AppText>
-              <View style={styles.groupItems}>
-                {group.items.map((item) => (
-                  <ReminderRow
-                    key={item.key}
-                    item={item}
-                    paused={!notificationsEnabled}
-                  />
-                ))}
+        <>
+          <SectionHeading
+            title="Upcoming"
+            caption={`${upcoming.length} reminder${upcoming.length === 1 ? '' : 's'} ahead`}
+          />
+          <View style={styles.groups}>
+            {groups.map((group) => (
+              <View key={group.label} style={styles.group}>
+                <AppText variant="label" tone="textMuted">
+                  {group.label}
+                </AppText>
+                <View style={styles.groupItems}>
+                  {group.items.map((item) => (
+                    <ReminderRow
+                      key={item.key}
+                      item={item}
+                      paused={!notificationsEnabled}
+                    />
+                  ))}
+                </View>
               </View>
-            </View>
-          ))}
-        </View>
+            ))}
+          </View>
+        </>
       ) : (
         <EmptyState
           icon="notifications-outline"
@@ -284,7 +287,12 @@ export default function AlertsScreen() {
 
       {sent.length > 0 ? (
         <View style={styles.section}>
-          <SectionHeading title="Recently sent" caption="Reminder dates already passed" />
+          <SectionHeading
+            title={notificationsEnabled ? 'Recently sent' : 'Past reminder dates'}
+            caption={
+              notificationsEnabled ? 'Reminder dates already passed' : 'These dates have passed'
+            }
+          />
           <View
             style={[
               styles.sentCard,
@@ -305,8 +313,18 @@ export default function AlertsScreen() {
                   },
                   pressed && styles.pressed,
                 ]}>
-                <View style={[styles.sentIcon, { backgroundColor: theme.greenSoft }]}>
-                  <Icon name="checkmark" size={13} color={theme.green} />
+                <View
+                  style={[
+                    styles.sentIcon,
+                    {
+                      backgroundColor: notificationsEnabled ? theme.greenSoft : theme.neutralSoft,
+                    },
+                  ]}>
+                  <Icon
+                    name={notificationsEnabled ? 'checkmark' : 'time-outline'}
+                    size={13}
+                    color={notificationsEnabled ? theme.green : theme.textMuted}
+                  />
                 </View>
                 <View style={styles.sentCopy}>
                   <AppText variant="bodySmall" numberOfLines={1}>
@@ -463,7 +481,7 @@ const styles = StyleSheet.create({
     lineHeight: 23,
   },
   dateMonth: {
-    fontSize: 8,
+    fontSize: 10,
     letterSpacing: 1,
   },
   reminderCopy: {
