@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { Image } from 'expo-image';
 import { useMemo, useState } from 'react';
 import {
   Keyboard,
@@ -8,7 +9,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DocumentPreview } from '@/components/documents/document-preview';
 import { DateField } from '@/components/date-picker-sheet';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
@@ -20,8 +20,8 @@ import { SwitchRow } from '@/components/ui/switch-row';
 import { TextField } from '@/components/ui/text-field';
 import { Radius } from '@/constants/theme';
 import { CATEGORY_LIST, getCategory, type DocumentCategory } from '@/data/categories';
-import type { DocumentInput, DocumentRecord } from '@/data/documents';
-import { useAuth } from '@/context/auth-context';
+import type { DocumentInput } from '@/data/documents';
+import { validateDocumentInput, type DocumentValidationFields } from '@/data/document-store';
 import { useDocuments } from '@/context/documents-context';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -32,23 +32,24 @@ import {
   toISODate,
 } from '@/lib/dates';
 import { successHaptic } from '@/lib/haptics';
+import { resolveImagePath } from '@/lib/images';
+import { pickDocumentPhoto, type DocumentPhotoSource } from '@/lib/photo-picker';
 
-type FormErrors = {
-  name?: string;
-  category?: string;
-  expiryDate?: string;
-};
+// The same field checks the storage layer applies before every write, so the
+// form can never accept an input the database would reject (section 9.7).
+type FormErrors = DocumentValidationFields;
 
 export default function AddDocumentScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { documents, addDocument, updateDocument, notificationsEnabled } = useDocuments();
 
   const existing = id ? documents.find((document) => document.id === id) : undefined;
   const isEditing = Boolean(id && existing);
   const today = toISODate(startOfToday());
+
+  const storedPhotoUri = existing?.imagePath ? resolveImagePath(existing.imagePath) : null;
 
   const [name, setName] = useState(existing?.name ?? '');
   const [category, setCategory] = useState<DocumentCategory | undefined>(existing?.category);
@@ -58,7 +59,12 @@ export default function AddDocumentScreen() {
     existing?.expiryDate ?? addMonths(today, 12),
   );
   const [notes, setNotes] = useState(existing?.notes ?? '');
-  const [imageAttached, setImageAttached] = useState(existing?.imageAttached ?? false);
+  // The photo shown in the form: the stored one while editing, or a photo
+  // chosen in this session. `photoPicked` marks the ones not saved yet.
+  const [photoUri, setPhotoUri] = useState<string | null>(storedPhotoUri);
+  const [photoPicked, setPhotoPicked] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [pickingPhoto, setPickingPhoto] = useState(false);
   const [remindersOn, setRemindersOn] = useState(existing?.remindersEnabled ?? true);
   const [errors, setErrors] = useState<FormErrors>({});
 
@@ -67,17 +73,27 @@ export default function AddDocumentScreen() {
     [expiryDate, today],
   );
 
-  const draft: DocumentRecord = {
-    id: existing?.id ?? 'draft',
-    name: name.trim() || 'Document name',
-    category: category ?? 'other',
-    expiryDate: expiryDate || today,
-    issueDate,
-    notes,
-    reference: existing?.reference,
-    imageAttached,
-    remindersEnabled: remindersOn,
-    createdAt: existing?.createdAt ?? today,
+  /** Opens the camera or the library and attaches the photo that comes back. */
+  const choosePhoto = async (source: DocumentPhotoSource) => {
+    setPhotoError(null);
+    setPickingPhoto(true);
+    try {
+      const pick = await pickDocumentPhoto(source);
+      if (pick.picked) {
+        setPhotoUri(pick.uri);
+        setPhotoPicked(true);
+      } else if (pick.message) {
+        setPhotoError(pick.message);
+      }
+    } finally {
+      setPickingPhoto(false);
+    }
+  };
+
+  const removePhoto = () => {
+    setPhotoUri(null);
+    setPhotoPicked(false);
+    setPhotoError(null);
   };
 
   if (id && !existing) {
@@ -86,6 +102,7 @@ export default function AddDocumentScreen() {
         <ScreenHeader
           title="Document"
           eyebrow="Not found"
+          brand
           onBack={() => router.back()}
           onClose
         />
@@ -102,11 +119,12 @@ export default function AddDocumentScreen() {
 
   const save = () => {
     Keyboard.dismiss();
-    const nextErrors: FormErrors = {};
-
-    if (!name.trim()) nextErrors.name = 'Enter a name for this document.';
-    if (!category) nextErrors.category = 'Choose the kind of document you are saving.';
-    if (!expiryDate) nextErrors.expiryDate = 'Choose the date this document expires.';
+    const nextErrors: FormErrors = validateDocumentInput({
+      name,
+      category,
+      expiryDate,
+      issueDate,
+    });
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -118,7 +136,10 @@ export default function AddDocumentScreen() {
       issueDate,
       expiryDate,
       notes: notes.trim() || undefined,
-      imageAttached,
+      imageAttached: Boolean(photoUri),
+      // A photo chosen in this session is copied into private storage while
+      // the record is written; an unchanged photo keeps its stored file.
+      imageUri: photoPicked && photoUri ? photoUri : undefined,
       remindersEnabled: remindersOn,
       reference: existing?.reference,
     };
@@ -137,6 +158,7 @@ export default function AddDocumentScreen() {
         <ScreenHeader
           title={isEditing ? 'Edit document' : 'New document'}
           eyebrow={isEditing ? 'Update record' : 'Expiry record'}
+          brand
           onBack={() => router.back()}
           onClose
         />
@@ -258,9 +280,15 @@ export default function AddDocumentScreen() {
           <DateField
             label="Issue date"
             value={issueDate}
-            onChange={updateIssueDate}
+            onChange={(value) => {
+              updateIssueDate(value);
+              if (errors.issueDate) {
+                setErrors((current) => ({ ...current, issueDate: undefined }));
+              }
+            }}
             optional
             allowClear
+            error={errors.issueDate}
             helper="Useful when a renewal needs the original issue date."
           />
 
@@ -292,51 +320,121 @@ export default function AddDocumentScreen() {
               Document photo
             </AppText>
             <AppText variant="caption" tone="textMuted">
-              Optional
+              {photoUri ? 'On this device' : 'Optional'}
             </AppText>
           </View>
 
-          {imageAttached ? (
+          {photoUri ? (
             <View style={styles.photoWrap}>
-              <DocumentPreview document={draft} holder={user?.name ?? 'Document owner'} />
+              <View
+                style={[
+                  styles.photoFrame,
+                  { backgroundColor: theme.input, borderColor: theme.borderStrong },
+                ]}>
+                <Image
+                  source={{ uri: photoUri }}
+                  style={styles.photo}
+                  contentFit="contain"
+                  transition={140}
+                  accessibilityLabel="Attached document photo"
+                />
+              </View>
+
               <View style={styles.photoActions}>
                 <View style={styles.attachedRow}>
                   <Icon name="checkmark-circle" size={16} color={theme.green} />
                   <AppText variant="bodySmall" tone="textSecondary">
-                    Sample photo attached
+                    {photoPicked ? 'Ready to attach when you save' : 'Photo attached'}
                   </AppText>
                 </View>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Remove the attached photo"
-                  onPress={() => setImageAttached(false)}
-                  hitSlop={14}>
+                  onPress={removePhoto}
+                  disabled={pickingPhoto}
+                  hitSlop={14}
+                  style={({ pressed }) => pressed && styles.pressed}>
                   <AppText variant="captionStrong" color={theme.red}>
                     Remove
                   </AppText>
                 </Pressable>
               </View>
+
+              <View style={styles.captureActions}>
+                <Button
+                  label="Take photo"
+                  icon="camera-outline"
+                  iconPosition="left"
+                  variant="accent"
+                  compact
+                  disabled={pickingPhoto}
+                  onPress={() => choosePhoto('camera')}
+                  style={styles.captureButton}
+                />
+                <Button
+                  label="Choose from library"
+                  icon="image-outline"
+                  iconPosition="left"
+                  variant="outline"
+                  compact
+                  disabled={pickingPhoto}
+                  onPress={() => choosePhoto('library')}
+                  style={styles.captureButton}
+                />
+              </View>
+
+              {photoError ? (
+                <AppText variant="bodySmall" color={theme.red}>
+                  {photoError}
+                </AppText>
+              ) : null}
             </View>
           ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Capture document photo"
-              onPress={() => setImageAttached(true)}
-              style={({ pressed }) => [
+            <View
+              style={[
                 styles.capture,
                 { borderColor: theme.borderStrong, backgroundColor: theme.input },
-                pressed && styles.pressed,
               ]}>
               <View style={[styles.captureIcon, { backgroundColor: theme.neutralSoft }]}>
                 <Icon name="camera-outline" size={24} color={theme.textSecondary} />
               </View>
               <View style={styles.captureCopy}>
-                <AppText variant="subheading">Capture a document photo</AppText>
+                <AppText variant="subheading">Add an image of the document</AppText>
                 <AppText variant="bodySmall" tone="textSecondary" style={styles.center}>
-                  The camera opens only when you tap. Tap here to attach a sample in this demo.
+                  Photograph it now or pick a picture you already have. The image is stored on this
+                  phone only.
                 </AppText>
               </View>
-            </Pressable>
+
+              <View style={styles.captureActions}>
+                <Button
+                  label="Take photo"
+                  icon="camera-outline"
+                  iconPosition="left"
+                  variant="accent"
+                  compact
+                  disabled={pickingPhoto}
+                  onPress={() => choosePhoto('camera')}
+                  style={styles.captureButton}
+                />
+                <Button
+                  label="Choose from library"
+                  icon="image-outline"
+                  iconPosition="left"
+                  variant="outline"
+                  compact
+                  disabled={pickingPhoto}
+                  onPress={() => choosePhoto('library')}
+                  style={styles.captureButton}
+                />
+              </View>
+
+              {photoError ? (
+                <AppText variant="bodySmall" color={theme.red} style={styles.center}>
+                  {photoError}
+                </AppText>
+              ) : null}
+            </View>
           )}
         </View>
 
@@ -516,6 +614,19 @@ const styles = StyleSheet.create({
     gap: 6,
     flex: 1,
   },
+  photoFrame: {
+    width: '100%',
+    aspectRatio: 1.58,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photo: {
+    width: '100%',
+    height: '100%',
+  },
   capture: {
     borderWidth: 1,
     borderStyle: 'dashed',
@@ -524,6 +635,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     alignItems: 'center',
     gap: 11,
+  },
+  captureActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 10,
+    width: '100%',
+  },
+  captureButton: {
+    flexGrow: 1,
+    minWidth: 150,
   },
   captureIcon: {
     width: 52,

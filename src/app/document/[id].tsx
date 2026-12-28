@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -22,6 +23,7 @@ import { useDocuments } from '@/context/documents-context';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDate, getExpiryStatus } from '@/lib/dates';
 import { successHaptic } from '@/lib/haptics';
+import { resolveImagePath } from '@/lib/images';
 
 export default function DocumentDetailsScreen() {
   const theme = useTheme();
@@ -35,7 +37,7 @@ export default function DocumentDetailsScreen() {
   if (!document) {
     return (
       <Screen scroll edges={['top']}>
-        <ScreenHeader title="Document" eyebrow="Not found" onBack={() => router.back()} onClose />
+        <ScreenHeader title="Document" eyebrow="Not found" brand onBack={() => router.back()} onClose />
         <EmptyState
           icon="document-outline"
           title="This document is no longer here"
@@ -51,6 +53,9 @@ export default function DocumentDetailsScreen() {
   const status = getExpiryStatus(document.expiryDate);
   const remindersActive =
     notificationsEnabled && document.remindersEnabled !== false;
+  // The stored photo, rebuilt from its relative path; null when the file is
+  // gone, so the screen can fall back to the record card or the empty state.
+  const photoUri = document.imagePath ? resolveImagePath(document.imagePath) : null;
 
   return (
     <View style={[styles.wrap, { backgroundColor: theme.background }]}>
@@ -58,6 +63,7 @@ export default function DocumentDetailsScreen() {
         <ScreenHeader
           title="Document"
           eyebrow={category.shortLabel}
+          brand
           onBack={() => router.back()}
           onClose
           right={
@@ -130,7 +136,24 @@ export default function DocumentDetailsScreen() {
           </View>
         </View>
 
-        {document.imageAttached ? (
+        {photoUri ? (
+          <View style={styles.section}>
+            <SectionHeading title="Document photo" caption="Stored on this device" />
+            <View
+              style={[
+                styles.photoFrame,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}>
+              <Image
+                source={{ uri: photoUri }}
+                style={styles.photo}
+                contentFit="contain"
+                transition={150}
+                accessibilityLabel={`Photo of ${document.name}`}
+              />
+            </View>
+          </View>
+        ) : document.imageAttached ? (
           <View style={styles.section}>
             <SectionHeading title="Document photo" caption="Stored on this device" />
             <DocumentPreview document={document} holder={user?.name ?? 'Document owner'} />
@@ -375,6 +398,19 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: 10,
+  },
+  photoFrame: {
+    width: '100%',
+    aspectRatio: 1.58,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photo: {
+    width: '100%',
+    height: '100%',
   },
   missingPhoto: {
     borderWidth: 1,
