@@ -74,6 +74,21 @@ async function refreshPermissionState(): Promise<NotificationPermissionState> {
 }
 
 /**
+ * Refreshes the stored permission state from the device without prompting.
+ * The confirmation, details and reminders screens use this when returning
+ * from the phone settings so a permission changed outside the app is picked
+ * up straight away.
+ */
+export async function syncNotificationPermission(): Promise<NotificationPermissionState> {
+  if (!isNative) return readPermissionState();
+  try {
+    return await refreshPermissionState();
+  } catch {
+    return readPermissionState();
+  }
+}
+
+/**
  * Called the first time reminders are switched on or a record with reminders
  * is saved: asks the device for permission once and stores the result. Later
  * calls only refresh the stored state, so the user is never asked a second

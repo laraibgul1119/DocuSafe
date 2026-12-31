@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
@@ -24,13 +24,20 @@ import {
   cancelDocumentReminders,
   configureReminderChannel,
   ensurePermissionRequested,
+  readPermissionState,
   resyncAllReminders,
   scheduleDocumentReminders,
+  syncNotificationPermission,
+  type NotificationPermissionState,
 } from '@/lib/reminders';
 
 type DocumentsContextValue = {
   documents: DocumentRecord[];
   notificationsEnabled: boolean;
+  /** Device-level notification permission, kept in step with the native APIs. */
+  notificationPermission: NotificationPermissionState;
+  /** Re-reads the device permission without prompting (e.g. back from Settings). */
+  refreshNotificationPermission: () => Promise<NotificationPermissionState>;
   setNotificationsEnabled: (enabled: boolean) => void;
   addDocument: (input: DocumentInput) => DocumentRecord;
   updateDocument: (id: string, input: DocumentInput) => DocumentRecord | undefined;
@@ -49,14 +56,27 @@ const DocumentsContext = createContext<DocumentsContextValue | null>(null);
  * the local notification scheduler; the screens call this exact API without
  * knowing which store is behind it.
  */
+/** The last known permission from the settings table; never throws. */
+function storedPermission(): NotificationPermissionState {
+  try {
+    return readPermissionState();
+  } catch {
+    return 'undetermined';
+  }
+}
+
 export function DocumentsProvider({ children }: { children: ReactNode }) {
-  const [boot, setBoot] = useState<StoreBoot>(bootStore);
+  // Lazy initializer: bootStore opens the database and sweeps orphaned
+  // photos, so it must run once, not on every provider render.
+  const [boot, setBoot] = useState<StoreBoot>(() => bootStore());
   const [documents, setDocuments] = useState<DocumentRecord[]>(() =>
     boot.ok ? boot.documents : [],
   );
   const [notificationsEnabled, setNotificationsEnabledState] = useState<boolean>(() =>
     boot.ok ? getBoolSetting(SETTING_NOTIFICATIONS_ENABLED, true) : true,
   );
+  const [notificationPermission, setNotificationPermission] =
+    useState<NotificationPermissionState>(storedPermission);
   const [lastError, setLastError] = useState<string | null>(null);
 
   // Prepare the notification handler and Android channel once, then rebuild
@@ -65,7 +85,9 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!boot.ok) return;
     configureReminderChannel();
-    void resyncAllReminders(documents, notificationsEnabled).catch(() => undefined);
+    void resyncAllReminders(documents, notificationsEnabled)
+      .catch(() => undefined)
+      .finally(() => setNotificationPermission(storedPermission()));
     // Intentionally mount-only: later changes reschedule through the API below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boot]);
@@ -76,6 +98,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     if (next.ok) {
       setDocuments(next.documents);
       setNotificationsEnabledState(getBoolSetting(SETTING_NOTIFICATIONS_ENABLED, true));
+      setNotificationPermission(storedPermission());
     }
   };
 
@@ -93,9 +116,26 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       throw error;
     };
 
+    /** Copies the stored permission into state, so the UI can explain a denial. */
+    const syncPermission = () => setNotificationPermission(storedPermission());
+
+    const refreshNotificationPermission = async (): Promise<NotificationPermissionState> => {
+      const state = await syncNotificationPermission();
+      setNotificationPermission(state);
+      // The user may have just allowed notifications in the phone settings.
+      // Rebuild the schedule so the saved reminders start firing without
+      // needing to edit each record again.
+      if (state === 'granted' && notificationsEnabled) {
+        await resyncAllReminders(documents, true).catch(() => undefined);
+      }
+      return state;
+    };
+
     return {
       documents,
       notificationsEnabled,
+      notificationPermission,
+      refreshNotificationPermission,
       lastError,
       clearLastError: () => setLastError(null),
 
@@ -113,8 +153,12 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
 
         if (enabled) {
           void (async () => {
+            // Asks once when permission is still undetermined, then rebuilds
+            // the schedule only if the device actually granted permission.
             await ensurePermissionRequested().catch(() => undefined);
+            syncPermission();
             await resyncAllReminders(documents, true).catch(() => undefined);
+            syncPermission();
           })();
         } else {
           void cancelAllReminders().catch(() => undefined);
@@ -125,7 +169,9 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         try {
           const record = insertDocument(input);
           setDocuments((current) => [record, ...current]);
-          void scheduleDocumentReminders(record, notificationsEnabled).catch(() => undefined);
+          void scheduleDocumentReminders(record, notificationsEnabled)
+            .catch(() => undefined)
+            .finally(syncPermission);
           return record;
         } catch (error) {
           return failSave(error);
@@ -137,7 +183,9 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
           const updated = updateStoredDocument(id, input);
           if (!updated) return undefined;
           setDocuments((current) => current.map((item) => (item.id === id ? updated : item)));
-          void scheduleDocumentReminders(updated, notificationsEnabled).catch(() => undefined);
+          void scheduleDocumentReminders(updated, notificationsEnabled)
+            .catch(() => undefined)
+            .finally(syncPermission);
           return updated;
         } catch (error) {
           return failSave(error);
@@ -158,7 +206,18 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
 
       getDocument: (id) => documents.find((document) => document.id === id),
     };
-  }, [documents, notificationsEnabled, lastError]);
+  }, [documents, notificationsEnabled, notificationPermission, lastError]);
+
+  // Permissions can be changed in the phone settings while DocuSafe is in
+  // the background. Refresh on return so the confirmation, details and
+  // reminders screens never keep showing a stale "blocked" state.
+  useEffect(() => {
+    if (!boot.ok) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void value.refreshNotificationPermission();
+    });
+    return () => subscription.remove();
+  }, [boot.ok, value]);
 
   if (!boot.ok) return <StorageFallback message={boot.message} onRetry={retryBoot} />;
 

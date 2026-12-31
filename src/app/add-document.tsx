@@ -67,6 +67,7 @@ export default function AddDocumentScreen() {
   const [pickingPhoto, setPickingPhoto] = useState(false);
   const [remindersOn, setRemindersOn] = useState(existing?.remindersEnabled ?? true);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const reminderPreview = useMemo(
     () => getReminderSchedule(expiryDate || today),
@@ -126,6 +127,7 @@ export default function AddDocumentScreen() {
       issueDate,
     });
 
+    setSaveError(null);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
     if (!category || !expiryDate) return;
@@ -144,12 +146,22 @@ export default function AddDocumentScreen() {
       reference: existing?.reference,
     };
 
-    const record = existing ? updateDocument(existing.id, input) ?? existing : addDocument(input);
-    successHaptic();
-    router.replace({
-      pathname: '/reminder-confirmation',
-      params: { id: record.id, mode: isEditing ? 'edit' : 'new' },
-    });
+    try {
+      const record = existing ? updateDocument(existing.id, input) ?? existing : addDocument(input);
+      successHaptic();
+      router.replace({
+        pathname: '/reminder-confirmation',
+        params: { id: record.id, mode: isEditing ? 'edit' : 'new' },
+      });
+    } catch (error) {
+      // A storage failure leaves the previous record untouched (section 9.7);
+      // stay on the form so the user can retry without losing their input.
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : 'The document could not be saved. Your previous records are unchanged.',
+      );
+    }
   };
 
   return (
@@ -173,6 +185,20 @@ export default function AddDocumentScreen() {
               : 'Add the details you can see on the document. Nothing is read automatically.'}
           </AppText>
         </View>
+
+        {saveError ? (
+          <View style={[styles.saveError, { backgroundColor: theme.redSoft, borderColor: theme.red }]}>
+            <Icon name="alert-circle-outline" size={18} color={theme.red} />
+            <View style={styles.saveErrorCopy}>
+              <AppText variant="bodySmall" color={theme.red}>
+                {saveError}
+              </AppText>
+              <AppText variant="caption" color={theme.red}>
+                Nothing was changed. Check your phone storage and try again.
+              </AppText>
+            </View>
+          </View>
+        ) : null}
 
         <View
           style={[
@@ -541,6 +567,18 @@ const styles = StyleSheet.create({
   intro: {
     gap: 5,
     paddingBottom: 2,
+  },
+  saveError: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 9,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    padding: 12,
+  },
+  saveErrorCopy: {
+    flex: 1,
+    gap: 2,
   },
   card: {
     borderRadius: 22,

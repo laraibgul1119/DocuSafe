@@ -26,6 +26,7 @@ import {
   readPermissionState,
   resyncAllReminders,
   scheduleDocumentReminders,
+  syncNotificationPermission,
 } from '@/lib/reminders';
 import { clearFakeStorage } from '@/test-utils/fake-sqlite';
 
@@ -136,6 +137,15 @@ describe('permission handling (9.5)', () => {
 
     expect(await ensurePermissionRequested()).toBe('denied');
     expect(readPermissionState()).toBe('denied');
+    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  test('syncing the permission never prompts, so returning from settings is safe', async () => {
+    setSetting(SETTING_NOTIFICATION_PERMISSION, 'denied');
+    jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(granted as never);
+
+    expect(await syncNotificationPermission()).toBe('granted');
+    expect(readPermissionState()).toBe('granted');
     expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
   });
 });

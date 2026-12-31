@@ -1,11 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo } from 'react';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { BrandLockup } from '@/components/brand/logo';
 import { DecorativeSeal } from '@/components/brand/seals';
 import { AppText } from '@/components/ui/app-text';
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
@@ -48,7 +49,15 @@ function DateBadge({ date }: { date: string }) {
   );
 }
 
-function ReminderRow({ item, paused }: { item: ReminderItem; paused: boolean }) {
+function ReminderRow({
+  item,
+  paused,
+  pausedLabel,
+}: {
+  item: ReminderItem;
+  paused: boolean;
+  pausedLabel: string;
+}) {
   const theme = useTheme();
   const category = getCategory(item.document.category);
   const stateColor = paused ? theme.amber : theme.green;
@@ -77,8 +86,8 @@ function ReminderRow({ item, paused }: { item: ReminderItem; paused: boolean }) 
         <AppText variant="bodySmall" tone="textSecondary" numberOfLines={1}>
           {item.reminder.offset}-day reminder · {category.shortLabel}
         </AppText>
-        <AppText variant="captionStrong" color={stateColor}>
-          {paused ? 'Paused until notifications are on' : formatDate(item.reminder.date, 'long')}
+        <AppText variant="captionStrong" color={stateColor} numberOfLines={1}>
+          {paused ? pausedLabel : formatDate(item.reminder.date, 'long')}
         </AppText>
       </View>
 
@@ -89,7 +98,36 @@ function ReminderRow({ item, paused }: { item: ReminderItem; paused: boolean }) 
 
 export default function AlertsScreen() {
   const theme = useTheme();
-  const { documents, notificationsEnabled, setNotificationsEnabled } = useDocuments();
+  const {
+    documents,
+    notificationsEnabled,
+    notificationPermission,
+    refreshNotificationPermission,
+    setNotificationsEnabled,
+  } = useDocuments();
+
+  useEffect(() => {
+    void refreshNotificationPermission();
+  }, [refreshNotificationPermission]);
+
+  const permissionGranted = notificationPermission === 'granted';
+  const permissionBlocked = notificationPermission === 'denied';
+  const notificationsReady = notificationsEnabled && permissionGranted;
+  const pausedLabel = notificationsEnabled
+    ? 'Paused until notifications are allowed'
+    : 'Paused until notifications are on';
+  const nextStatusLabel = !notificationsEnabled
+    ? 'Paused'
+    : permissionGranted
+      ? 'On schedule'
+      : permissionBlocked
+        ? 'Permission blocked'
+        : 'Permission needed';
+  const permissionNote = !notificationsEnabled
+    ? 'Notifications are off. Reminder dates are still saved, but they will stay paused until you turn them back on.'
+    : permissionBlocked
+      ? 'Your phone is blocking DocuSafe notifications. Reminder dates are still saved, but they will stay paused until you allow notifications in phone settings.'
+      : 'Allow notifications when your phone asks. Reminder dates are still saved, but they will stay paused until permission is granted.';
 
   const { upcoming, sent, next } = useMemo(() => {
     const all: ReminderItem[] = [];
@@ -171,11 +209,11 @@ export default function AlertsScreen() {
             <View
               style={[
                 styles.nextDot,
-                { backgroundColor: notificationsEnabled ? theme.onHero : HeroStatusColors.soon },
+                { backgroundColor: notificationsReady ? theme.onHero : HeroStatusColors.soon },
               ]}
             />
             <AppText variant="caption" color={theme.onHeroMuted}>
-              {notificationsEnabled ? 'On schedule' : 'Paused'}
+              {nextStatusLabel}
             </AppText>
           </View>
         </View>
@@ -225,13 +263,26 @@ export default function AlertsScreen() {
           value={notificationsEnabled}
           onValueChange={setNotificationsEnabled}
         />
-        {!notificationsEnabled ? (
-          <View style={[styles.offNote, { backgroundColor: theme.amberSoft }]}>
-            <Icon name="notifications-off-outline" size={16} color={theme.amber} />
-            <AppText variant="bodySmall" color={theme.amber} style={styles.offText}>
-              Notifications are off. Reminder dates are still saved, but they will stay paused
-              until you turn them back on.
-            </AppText>
+        {!notificationsReady ? (
+          <View style={[styles.offNoteWrap, { backgroundColor: theme.amberSoft }]}>
+            <View style={styles.offNote}>
+              <Icon name="notifications-off-outline" size={16} color={theme.amber} />
+              <AppText variant="bodySmall" color={theme.amber} style={styles.offText}>
+                {permissionNote}
+              </AppText>
+            </View>
+            {notificationsEnabled && permissionBlocked ? (
+              <Button
+                label="Open phone settings"
+                icon="settings-outline"
+                iconPosition="left"
+                variant="outline"
+                compact
+                onPress={() => {
+                  void Linking.openSettings().catch(() => undefined);
+                }}
+              />
+            ) : null}
           </View>
         ) : (
           <View style={[styles.rhythm, { borderTopColor: theme.border }]}>
@@ -270,7 +321,8 @@ export default function AlertsScreen() {
                     <ReminderRow
                       key={item.key}
                       item={item}
-                      paused={!notificationsEnabled}
+                      paused={!notificationsReady}
+                      pausedLabel={pausedLabel}
                     />
                   ))}
                 </View>
@@ -291,9 +343,9 @@ export default function AlertsScreen() {
       {sent.length > 0 ? (
         <View style={styles.section}>
           <SectionHeading
-            title={notificationsEnabled ? 'Recently sent' : 'Past reminder dates'}
+            title={notificationsReady ? 'Recently sent' : 'Past reminder dates'}
             caption={
-              notificationsEnabled ? 'Reminder dates already passed' : 'These dates have passed'
+              notificationsReady ? 'Reminder dates already passed' : 'These dates have passed'
             }
           />
           <View
@@ -320,13 +372,13 @@ export default function AlertsScreen() {
                   style={[
                     styles.sentIcon,
                     {
-                      backgroundColor: notificationsEnabled ? theme.greenSoft : theme.neutralSoft,
+                      backgroundColor: notificationsReady ? theme.greenSoft : theme.neutralSoft,
                     },
                   ]}>
                   <Icon
-                    name={notificationsEnabled ? 'checkmark' : 'time-outline'}
+                    name={notificationsReady ? 'checkmark' : 'time-outline'}
                     size={13}
-                    color={notificationsEnabled ? theme.green : theme.textMuted}
+                    color={notificationsReady ? theme.green : theme.textMuted}
                   />
                 </View>
                 <View style={styles.sentCopy}>
@@ -426,13 +478,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 15,
   },
+  offNoteWrap: {
+    borderRadius: Radius.sm,
+    padding: 12,
+    marginBottom: 14,
+    gap: 10,
+  },
   offNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    borderRadius: Radius.sm,
-    padding: 12,
-    marginBottom: 14,
   },
   offText: {
     flex: 1,

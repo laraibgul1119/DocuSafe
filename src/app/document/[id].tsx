@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { DocumentPreview } from '@/components/documents/document-preview';
 import { ExpiryRing } from '@/components/documents/expiry-ring';
@@ -29,10 +29,21 @@ export default function DocumentDetailsScreen() {
   const theme = useTheme();
   const { user } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { documents, deleteDocument, notificationsEnabled } = useDocuments();
+  const {
+    documents,
+    deleteDocument,
+    notificationsEnabled,
+    notificationPermission,
+    refreshNotificationPermission,
+  } = useDocuments();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const document = documents.find((item) => item.id === id);
+
+  // Keep the reminder status honest after a return from the phone settings.
+  useEffect(() => {
+    void refreshNotificationPermission();
+  }, [refreshNotificationPermission]);
 
   if (!document) {
     return (
@@ -51,8 +62,28 @@ export default function DocumentDetailsScreen() {
 
   const category = getCategory(document.category);
   const status = getExpiryStatus(document.expiryDate);
-  const remindersActive =
-    notificationsEnabled && document.remindersEnabled !== false;
+  const documentRemindersOn = document.remindersEnabled !== false;
+  const permissionGranted = notificationPermission === 'granted';
+  const permissionBlocked = notificationPermission === 'denied';
+  const remindersActive = notificationsEnabled && documentRemindersOn && permissionGranted;
+  const reminderCaption = remindersActive
+    ? 'Scheduled around this expiry date'
+    : !notificationsEnabled
+      ? 'Paused until notifications are on'
+      : !documentRemindersOn
+        ? 'Turned off for this record'
+        : permissionBlocked
+          ? 'Blocked by phone notification settings'
+          : 'Waiting for notification permission';
+  const reminderBody = remindersActive
+    ? 'The app will notify you at the dates below.'
+    : !notificationsEnabled
+      ? 'Turn notifications back on to receive these reminders.'
+      : !documentRemindersOn
+        ? 'Reminders are switched off for this record. Turn them on from Edit.'
+        : permissionBlocked
+          ? 'Notifications are blocked on this phone. Allow them in settings to receive these reminders.'
+          : 'Allow notifications when your phone asks to receive these reminders.';
   // The stored photo, rebuilt from its relative path; null when the file is
   // gone, so the screen can fall back to the record card or the empty state.
   const photoUri = document.imagePath ? resolveImagePath(document.imagePath) : null;
@@ -212,16 +243,7 @@ export default function DocumentDetailsScreen() {
         </View>
 
         <View style={styles.section}>
-          <SectionHeading
-            title="Reminders"
-            caption={
-              remindersActive
-                ? 'Scheduled around this expiry date'
-                : notificationsEnabled
-                  ? 'Turned off for this record'
-                  : 'Paused until notifications are on'
-            }
-          />
+          <SectionHeading title="Reminders" caption={reminderCaption} />
           <View
             style={[
               styles.reminderCard,
@@ -231,11 +253,7 @@ export default function DocumentDetailsScreen() {
               <View style={styles.reminderHeaderCopy}>
                 <AppText variant="subheading">Expiry reminders</AppText>
                 <AppText variant="bodySmall" tone="textSecondary">
-                  {remindersActive
-                    ? 'The app will notify you at the dates below.'
-                    : notificationsEnabled
-                      ? 'Reminders are switched off for this record. Turn them on from Edit.'
-                      : 'Turn notifications back on to receive these reminders.'}
+                  {reminderBody}
                 </AppText>
               </View>
               <View
@@ -261,6 +279,18 @@ export default function DocumentDetailsScreen() {
               notificationsEnabled={remindersActive}
               showOffState={!notificationsEnabled}
             />
+            {notificationsEnabled && documentRemindersOn && permissionBlocked ? (
+              <Button
+                label="Open phone settings"
+                icon="settings-outline"
+                iconPosition="left"
+                variant="outline"
+                compact
+                onPress={() => {
+                  void Linking.openSettings().catch(() => undefined);
+                }}
+              />
+            ) : null}
           </View>
         </View>
 

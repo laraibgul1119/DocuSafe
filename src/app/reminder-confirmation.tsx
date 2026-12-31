@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, Switch, View } from 'react-native';
+import { useEffect } from 'react';
+import { Linking, StyleSheet, Switch, View } from 'react-native';
 
 import { SealBadge } from '@/components/brand/seals';
 import { ReminderTimeline } from '@/components/documents/reminder-timeline';
@@ -19,8 +20,21 @@ import { pressHaptic, successHaptic } from '@/lib/haptics';
 export default function ReminderConfirmationScreen() {
   const theme = useTheme();
   const { id, mode } = useLocalSearchParams<{ id: string; mode?: 'new' | 'edit' }>();
-  const { documents, notificationsEnabled, setNotificationsEnabled } = useDocuments();
+  const {
+    documents,
+    notificationsEnabled,
+    notificationPermission,
+    refreshNotificationPermission,
+    setNotificationsEnabled,
+  } = useDocuments();
   const document = documents.find((item) => item.id === id);
+
+  // The save starts the one-time permission prompt in the background. Read
+  // the device permission whenever this screen gains focus, so the result of
+  // that prompt (or a change made in phone settings) is reflected here.
+  useEffect(() => {
+    void refreshNotificationPermission();
+  }, [refreshNotificationPermission]);
 
   const close = () => {
     if (mode === 'edit' && router.canGoBack()) {
@@ -46,24 +60,49 @@ export default function ReminderConfirmationScreen() {
   }
 
   const documentRemindersOn = document.remindersEnabled !== false;
-  const remindersActive = notificationsEnabled && documentRemindersOn;
+  const permissionGranted = notificationPermission === 'granted';
+  const permissionBlocked = notificationsEnabled && notificationPermission === 'denied';
+  const permissionPending = notificationsEnabled && notificationPermission === 'undetermined';
+  const remindersActive = notificationsEnabled && documentRemindersOn && permissionGranted;
   const schedule = getReminderSchedule(document.expiryDate);
   const upcoming = schedule.filter((reminder) => reminder.state === 'scheduled');
   const nextReminder = upcoming[0];
 
   const title = remindersActive
     ? 'Reminders are set.'
-    : documentRemindersOn
-      ? 'Document saved.'
-      : 'Reminders are off.';
+    : !documentRemindersOn
+      ? 'Reminders are off.'
+      : 'Document saved.';
 
   const subtitle = !documentRemindersOn
     ? `The record for ${document.name} is safe. Reminders are turned off for this document.`
     : !notificationsEnabled
       ? `The record for ${document.name} is safe. Notifications are off, so its reminders will stay paused.`
-      : nextReminder
-        ? `We will remind you ${nextReminder.offset} days before ${document.name} expires on ${formatDate(document.expiryDate, 'long')}.`
-        : `The record for ${document.name} is saved. Its reminder window has already passed.`;
+      : permissionBlocked
+        ? `The record for ${document.name} is safe, but notifications are blocked on this phone. Its reminders will not appear until you allow them in settings.`
+        : permissionPending
+          ? `The record for ${document.name} is safe. Allow notifications when your phone asks so its reminders can be delivered.`
+          : nextReminder
+            ? `We will remind you ${nextReminder.offset} days before ${document.name} expires on ${formatDate(document.expiryDate, 'long')}.`
+            : `The record for ${document.name} is saved. Its reminder window has already passed.`;
+
+  const permissionTitle = !notificationsEnabled
+    ? 'Notifications are off'
+    : permissionGranted
+      ? 'Notifications are on'
+      : permissionBlocked
+        ? 'Notifications are blocked'
+        : 'Notification permission needed';
+
+  const permissionBody = !notificationsEnabled
+    ? 'The document is still saved, but reminders may not appear until you turn them on.'
+    : permissionGranted
+      ? 'Reminder dates will appear on this phone.'
+      : permissionBlocked
+        ? 'Your phone is blocking DocuSafe notifications. Reminders stay saved in the app, but they will not appear until you allow them in phone settings.'
+        : 'Allow notifications when your phone asks so reminders can appear on this device.';
+
+  const permissionCardWarning = !notificationsEnabled || !permissionGranted;
 
   return (
     <Screen scroll edges={['top', 'bottom']} contentContainerStyle={styles.content}>
@@ -99,51 +138,65 @@ export default function ReminderConfirmationScreen() {
         style={[
           styles.permissionCard,
           {
-            backgroundColor: notificationsEnabled ? theme.surface : theme.amberSoft,
-            borderColor: notificationsEnabled ? theme.border : theme.amber,
+            backgroundColor: permissionCardWarning ? theme.amberSoft : theme.surface,
+            borderColor: permissionCardWarning ? theme.amber : theme.border,
           },
         ]}>
-        <View
-          style={[
-            styles.permissionIcon,
-            {
-              backgroundColor: notificationsEnabled ? theme.greenSoft : theme.surface,
-            },
-          ]}>
-          <Icon
-            name={notificationsEnabled ? 'notifications' : 'notifications-off-outline'}
-            size={21}
-            color={notificationsEnabled ? theme.green : theme.amber}
+        <View style={styles.permissionRow}>
+          <View
+            style={[
+              styles.permissionIcon,
+              {
+                backgroundColor: permissionCardWarning ? theme.surface : theme.greenSoft,
+              },
+            ]}>
+            <Icon
+              name={
+                notificationsEnabled && permissionGranted
+                  ? 'notifications'
+                  : 'notifications-off-outline'
+              }
+              size={21}
+              color={notificationsEnabled && permissionGranted ? theme.green : theme.amber}
+            />
+          </View>
+          <View style={styles.permissionCopy}>
+            <AppText variant="subheading">{permissionTitle}</AppText>
+            <AppText
+              variant="bodySmall"
+              color={permissionCardWarning ? theme.amber : theme.textSecondary}>
+              {permissionBody}
+            </AppText>
+          </View>
+          <Switch
+            accessibilityLabel="Expiry notifications"
+            value={notificationsEnabled}
+            onValueChange={(value) => {
+              pressHaptic();
+              setNotificationsEnabled(value);
+              if (value) successHaptic();
+            }}
+            trackColor={{ false: theme.surfaceAlt, true: theme.hero }}
+            thumbColor={theme.accent}
+            ios_backgroundColor={theme.surfaceAlt}
+            // react-native-web only: keeps the ON thumb from falling back to RNW's
+            // default teal (#009688); native ignores this prop entirely.
+            {...({ activeThumbColor: theme.accent } as object)}
+            style={styles.switch}
           />
         </View>
-        <View style={styles.permissionCopy}>
-          <AppText variant="subheading">
-            {notificationsEnabled ? 'Notifications are on' : 'Notifications are off'}
-          </AppText>
-          <AppText
-            variant="bodySmall"
-            color={notificationsEnabled ? theme.textSecondary : theme.amber}>
-            {notificationsEnabled
-              ? 'Reminder dates will appear on this phone.'
-              : 'The document is still saved, but reminders may not appear until you turn them on.'}
-          </AppText>
-        </View>
-        <Switch
-          accessibilityLabel="Expiry notifications"
-          value={notificationsEnabled}
-          onValueChange={(value) => {
-            pressHaptic();
-            setNotificationsEnabled(value);
-            if (value) successHaptic();
-          }}
-          trackColor={{ false: theme.surfaceAlt, true: theme.hero }}
-          thumbColor={theme.accent}
-          ios_backgroundColor={theme.surfaceAlt}
-          // react-native-web only: keeps the ON thumb from falling back to RNW's
-          // default teal (#009688); native ignores this prop entirely.
-          {...({ activeThumbColor: theme.accent } as object)}
-          style={styles.switch}
-        />
+        {permissionBlocked ? (
+          <Button
+            label="Open phone settings"
+            icon="settings-outline"
+            iconPosition="left"
+            variant="outline"
+            compact
+            onPress={() => {
+              void Linking.openSettings().catch(() => undefined);
+            }}
+          />
+        ) : null}
       </View>
 
       {!documentRemindersOn ? (
@@ -247,12 +300,15 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   permissionCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 12,
     borderRadius: Radius.lg,
     borderWidth: 1,
     padding: 14,
+  },
+  permissionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   permissionIcon: {
     width: 42,
