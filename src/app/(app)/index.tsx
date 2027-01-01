@@ -162,7 +162,7 @@ export default function DashboardScreen() {
             />
             <AppText variant="bodySmall" tone="textSecondary">
               {needsAttention > 0
-                ? `${needsAttention} document${needsAttention === 1 ? '' : 's'} need attention.`
+                ? `${needsAttention} ${needsAttention === 1 ? 'document needs' : 'documents need'} attention.`
                 : 'Everything is up to date.'}
             </AppText>
           </View>

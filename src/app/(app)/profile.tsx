@@ -128,7 +128,7 @@ export default function ProfileScreen() {
             icon="phone-portrait-outline"
             title="Storage"
             description="Records stay on this device. No cloud backup."
-            value={`${documents.length} records`}
+            value={`${documents.length} ${documents.length === 1 ? 'record' : 'records'}`}
           />
         </View>
       </View>
